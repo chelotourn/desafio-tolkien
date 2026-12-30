@@ -255,8 +255,9 @@ begin
   return datos || jsonb_build_object('jugador', duenio);
 end $$;
 
--- Resumen para panel.html. Solo responde a los administradores.
-create or replace function public.panel(p_dias int default null) returns jsonb
+-- Resumen para panel.html. Solo responde a los administradores. Con p_jugador, los datos son solo de esa persona.
+drop function if exists public.panel(int);  -- la versión anterior, sin filtro por jugador
+create or replace function public.panel(p_dias int default null, p_jugador uuid default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
   desde timestamptz := case when p_dias is null then '-infinity'::timestamptz
@@ -266,37 +267,38 @@ begin
     raise exception 'sin permiso' using errcode = '42501';
   end if;
   return jsonb_build_object(
-    'partidas', (select count(*) from public.partidas where creada >= desde),
-    'jugadores', (select count(distinct jugador) from public.partidas where creada >= desde),
-    'aciertos', (select sum(puntaje) from public.partidas where creada >= desde),
-    'preguntas', (select sum(total) from public.partidas where creada >= desde),
+    'partidas', (select count(*) from public.partidas where creada >= desde and (p_jugador is null or jugador = p_jugador)),
+    'jugadores', (select count(distinct jugador) from public.partidas where creada >= desde and (p_jugador is null or jugador = p_jugador)),
+    'aciertos', (select sum(puntaje) from public.partidas where creada >= desde and (p_jugador is null or jugador = p_jugador)),
+    'preguntas', (select sum(total) from public.partidas where creada >= desde and (p_jugador is null or jugador = p_jugador)),
     'dias', (select coalesce(jsonb_agg(x order by x.dia), '[]') from (
         select (creada at time zone 'America/Montevideo')::date as dia, count(*) as partidas, count(distinct jugador) as jugadores
-        from public.partidas where creada >= greatest(desde, now() - interval '30 days') group by 1) x),
+        from public.partidas where creada >= greatest(desde, now() - interval '30 days') and (p_jugador is null or jugador = p_jugador) group by 1) x),
     'desafios', (select coalesce(jsonb_agg(x order by x.partidas desc, x.desafio, x.nivel), '[]') from (
         select desafio, nivel, count(*) as partidas, round(100.0 * sum(puntaje) / sum(total)) as promedio
-        from public.partidas where creada >= desde group by 1, 2) x),
+        from public.partidas where creada >= desde and (p_jugador is null or jugador = p_jugador) group by 1, 2) x),
     -- El +1 y el +2 evitan que una pregunta errada la única vez que salió encabece la lista
     'erradas', (select coalesce(jsonb_agg(x order by (x.errores + 1.0) / (x.veces + 2) desc, x.veces desc, x.pregunta), '[]') from (
         select r.pregunta, count(*) as veces, count(*) filter (where not r.acierto) as errores
         from public.respuestas r join public.partidas p on p.id = r.partida
-        where p.creada >= desde group by 1 having bool_or(not r.acierto)
+        where p.creada >= desde and (p_jugador is null or p.jugador = p_jugador) group by 1 having bool_or(not r.acierto)
         order by (count(*) filter (where not r.acierto) + 1.0) / (count(*) + 2) desc, count(*) desc, r.pregunta limit 20) x),
     'ultimas', (select coalesce(jsonb_agg(x order by x.creada desc), '[]') from (
-        select p.creada, coalesce(s.nombre, 'Anónimo ' || left(p.jugador::text, 4)) as jugador, p.desafio, p.nivel, p.puntaje, p.total
+        select p.jugador as id, p.creada, coalesce(s.nombre, 'Anónimo ' || left(p.jugador::text, 4)) as jugador, p.desafio, p.nivel, p.puntaje, p.total
         from public.partidas p left join public.seudonimos s on s.jugador = p.jugador
-        where p.creada >= desde order by p.creada desc limit 15) x),
+        where p.creada >= desde and (p_jugador is null or p.jugador = p_jugador)
+        order by p.creada desc limit case when p_jugador is null then 15 else 50 end) x),
     'porjugador', (select coalesce(jsonb_agg(x order by x.ultima desc), '[]') from (
-        select coalesce(s.nombre, 'Anónimo ' || left(p.jugador::text, 4)) as jugador, count(*) as partidas,
+        select p.jugador as id, coalesce(s.nombre, 'Anónimo ' || left(p.jugador::text, 4)) as jugador, count(*) as partidas,
                round(100.0 * sum(p.puntaje) / sum(p.total)) as promedio, max(p.creada) as ultima
         from public.partidas p left join public.seudonimos s on s.jugador = p.jugador
-        where p.creada >= desde group by p.jugador, s.nombre order by max(p.creada) desc limit 50) x),
+        where p.creada >= desde and (p_jugador is null or p.jugador = p_jugador) group by p.jugador, s.nombre order by max(p.creada) desc limit 50) x),
     'libres', (select count(*) from public.seudonimos where jugador is null)
   );
 end $$;
 
 revoke execute on function public.guardar_partida(uuid, uuid, text, text, jsonb) from public, anon, authenticated;
-revoke execute on function public.panel(int) from public, anon, authenticated;
+revoke execute on function public.panel(int, uuid) from public, anon, authenticated;
 revoke execute on function public.seudonimos_libres(text[]) from public, anon, authenticated;
 revoke execute on function public.elegir_seudonimo(uuid, text) from public, anon, authenticated;
 revoke execute on function public.nuevo_secreto() from public, anon, authenticated;
@@ -307,4 +309,4 @@ grant execute on function public.recuperar(text, uuid) to anon, authenticated;
 grant execute on function public.guardar_partida(uuid, uuid, text, text, jsonb) to anon, authenticated;
 grant execute on function public.seudonimos_libres(text[]) to anon, authenticated;
 grant execute on function public.elegir_seudonimo(uuid, text) to anon, authenticated;
-grant execute on function public.panel(int) to authenticated;
+grant execute on function public.panel(int, uuid) to authenticated;

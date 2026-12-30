@@ -133,7 +133,7 @@ main>section{width:100%;max-width:580px;margin-inline:auto}
 h1{font-size:clamp(38px,6vw,52px)}
 .lead{margin-top:12px;color:var(--soft);font-size:19px}
 #saludo{display:block;color:var(--ink);font-size:1.15em}
-#saludo b{color:var(--sun)}
+#saludo b,#puerta-texto b,#seu-titulo b{color:var(--sun)}
 .cats{margin:20px 0;border:0;padding:0}
 #cats{display:grid;gap:7px}
 #start{width:100%}
@@ -163,6 +163,7 @@ h1{font-size:clamp(38px,6vw,52px)}
 #accesos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:34px;padding-top:28px;border-top:2px solid var(--line)}
 #accesos button{padding:12px 16px;min-height:64px;background:color-mix(in srgb,var(--sun) 13%,var(--bg));border:2px solid color-mix(in srgb,var(--sun) 50%,var(--bg));border-radius:10px;font-weight:700;line-height:1.25;color:var(--sun)}
 #accesos button:hover{border-color:var(--sun)}
+#fans{margin-top:22px;font-size:14px;line-height:1.4;color:var(--soft)}
 #accesos small{display:block;margin-top:3px;font-size:15px;font-weight:400;color:var(--ink)}
 </style>
 <main>
@@ -178,6 +179,7 @@ h1{font-size:clamp(38px,6vw,52px)}
   </div>
   <p class="best" id="aviso" role="status"></p>
   <p class="best" id="privado" hidden>Al terminar cada partida guardamos tu puntaje y tus aciertos. Podés elegir un seudónimo o permanecer anónimo.</p>
+  <p id="fans">* Proyecto gratuito, hecho por fans y para fans. No tiene relación con el Tolkien Estate ni con ninguna editorial.</p>
 </section>
 
 <style>
@@ -462,7 +464,7 @@ async function tomar(nombre) {
     if (dado) guardado.poner('seudonimo', dado);
     if (este !== pedido) return;
     if (dado) {
-      $('seu-titulo').textContent = `Ahora jugás como ${dado}`;
+      $('seu-titulo').innerHTML = `Ahora jugás como <b>${esc(dado)}</b>`;
       $('seu-texto').textContent = 'Tus partidas quedan a ese nombre.';
       $('nombres').innerHTML = ''; $('otros').hidden = true;
       quien(); $('seu-titulo').focus({preventScroll: true});
@@ -519,8 +521,8 @@ async function traer() {
 
 function abrirPuerta() {
   const n = seudonimo();
-  $('puerta-texto').textContent = n
-    ? `Ahora jugás como ${n}. Si entrás con otro código, este navegador pasa a ese seudónimo. A ${n} volvés con su código: ${codigo() || 'está en tus estadísticas'}.`
+  $('puerta-texto').innerHTML = n
+    ? `Ahora jugás como <b>${esc(n)}</b>. Si entrás con otro código, este navegador pasa a ese seudónimo. A ${esc(n)} volvés con su código: ${esc(codigo() || 'está en tus estadísticas')}.`
     : 'El código está en las estadísticas del dispositivo donde elegiste tu seudónimo. Las partidas de este navegador se suman a tu progreso.';
   $('puerta-aviso').textContent = ''; $('puerta-codigo').value = '';
   $('puerta-form').hidden = false;
@@ -548,7 +550,7 @@ async function entrar() {
     }
     unir(d);
     $('puerta-form').hidden = true;
-    $('puerta-texto').textContent = `Las puertas se abren. ¡Hola de nuevo, ${d.seudonimo}!`;
+    $('puerta-texto').innerHTML = `Las puertas se abren. ¡Hola de nuevo, <b>${esc(d.seudonimo)}</b>!`;
     decir('Tu progreso ya está en este dispositivo y se va a mantener al día en los dos.');
     $('puerta-titulo').focus({preventScroll: true});
   } catch { decir('No se pudo consultar. Revisá la conexión y probá otra vez.'); }

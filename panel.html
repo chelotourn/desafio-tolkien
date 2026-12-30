@@ -34,6 +34,10 @@ th{font-weight:500;color:var(--soft);text-align:left}
 th,td{padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
 .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-right:0;padding-left:10px}
 td small{display:block;color:var(--soft);font-size:15px}
+button.quien{min-height:0;padding:4px 0;margin:-4px 0;background:none;border:0;border-radius:4px;text-align:left;font-weight:700;color:var(--sun);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+button.quien:hover{text-decoration-thickness:2px}
+#persona{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:24px;padding-top:22px;border-top:2px solid var(--line)}
+#persona h2{font-size:32px;margin:0;color:var(--sun);outline:0}
 td.b{width:42%;vertical-align:middle}td.b i{display:block;height:10px;background:var(--sun);border-radius:0 4px 4px 0}
 </style>
 </head>
@@ -52,6 +56,7 @@ td.b{width:42%;vertical-align:middle}td.b i{display:block;height:10px;background
   <header><h1>Panel del Desafío Tolkien</h1>
     <div class="controles"><select id="dias" aria-label="Período"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="">Desde el principio</option></select><button id="salir">Salir</button></div>
   </header>
+  <div id="persona" hidden><h2 id="nombre" tabindex="-1"></h2><button id="todos">Ver a todos</button></div>
   <div id="todo"></div>
 </section>
 </main>
@@ -70,7 +75,9 @@ const NIVELES = {nazgul: 'Nazgûl', sauron: 'Sauron', morgoth: 'Morgoth', frodo:
 const {url = '', clave = ''} = window.SUPABASE || {};
 const aviso = t => { $('aviso').textContent = t; };
 const preguntas = {};
-let sb;
+let sb, persona = null;   // persona: {id, nombre} cuando el panel muestra a un solo jugador
+// Los nombres se pueden tocar para ver solo a esa persona. Sin id, supabase.sql es de una versión anterior
+const quien = x => x.id && !persona ? `<button class="quien" data-id="${esc(x.id)}">${esc(x.jugador)}</button>` : esc(x.jugador);
 
 const tabla = (titulo, columnas, filas) => `<section><h2>${titulo}</h2>${filas.length
   ? `<table><thead><tr>${columnas.map(([t, n]) => `<th${n ? ' class="n"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table>` : '<p>Sin datos en este período.</p>'}</section>`;
@@ -80,32 +87,44 @@ function pintar(d) {
   const maximo = Math.max(1, ...d.dias.map(x => x.partidas));
   // La fecha llega como AAAA-MM-DD: se arma al mediodía para que no cambie de día por la zona horaria
   const dia = f => new Date(f + 'T12:00').toLocaleDateString('es', {weekday: 'short', day: 'numeric', month: 'short'});
-  $('todo').innerHTML = `<dl class="cifras">${[[d.partidas, 'partidas'], [d.jugadores, 'jugadores'], [pct, 'de aciertos'], [d.preguntas || 0, 'respuestas']]
+  $('todo').innerHTML = `<dl class="cifras">${[[d.partidas, 'partidas'], ...persona ? [] : [[d.jugadores, 'jugadores']], [pct, 'de aciertos'], [d.preguntas || 0, 'respuestas']]
     .map(([v, t]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><div class="cols">` +
-    tabla('Partidas por día', [['Día'], [''], ['Jugadores', 1], ['Partidas', 1]], [...d.dias].reverse().map(x =>
-      `<tr><td style="white-space:nowrap">${dia(x.dia)}</td><td class="b"><i style="width:${100 * x.partidas / maximo}%"></i></td><td class="n">${+x.jugadores}</td><td class="n">${+x.partidas}</td></tr>`)) +
+    tabla('Partidas por día', [['Día'], [''], ...persona ? [] : [['Jugadores', 1]], ['Partidas', 1]], [...d.dias].reverse().map(x =>
+      `<tr><td style="white-space:nowrap">${dia(x.dia)}</td><td class="b"><i style="width:${100 * x.partidas / maximo}%"></i></td>${persona ? '' : `<td class="n">${+x.jugadores}</td>`}<td class="n">${+x.partidas}</td></tr>`)) +
     tabla('Desafíos', [['Desafío'], ['Aciertos', 1], ['Partidas', 1]], d.desafios.map(x =>
       `<tr><td>${esc(DESAFIOS[x.desafio] || x.desafio)}<small>${esc(NIVELES[x.nivel] || x.nivel)}</small></td><td class="n">${+x.promedio}%</td><td class="n">${+x.partidas}</td></tr>`)) +
-    tabla('Jugadores', [['Jugador'], ['Aciertos', 1], ['Partidas', 1]], d.porjugador.map(x =>
-      `<tr><td>${esc(x.jugador)}<small>última: ${new Date(x.ultima).toLocaleDateString('es', {day: 'numeric', month: 'short'})}</small></td><td class="n">${+x.promedio}%</td><td class="n">${+x.partidas}</td></tr>`)) +
-    tabla('Últimas partidas', [['Desafío'], ['Jugador'], ['Puntaje', 1]], d.ultimas.map(x =>
-      `<tr><td>${esc(DESAFIOS[x.desafio] || x.desafio)}<small>${esc(NIVELES[x.nivel] || x.nivel)}, ${new Date(x.creada).toLocaleString('es', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</small></td><td>${esc(x.jugador)}</td><td class="n">${+x.puntaje}/${+x.total}</td></tr>`)) +
+    (persona ? '' : tabla('Jugadores', [['Jugador'], ['Aciertos', 1], ['Partidas', 1]], d.porjugador.map(x =>
+      `<tr><td>${quien(x)}<small>última: ${new Date(x.ultima).toLocaleDateString('es', {day: 'numeric', month: 'short'})}</small></td><td class="n">${+x.promedio}%</td><td class="n">${+x.partidas}</td></tr>`))) +
+    tabla('Últimas partidas', [['Desafío'], ...persona ? [] : [['Jugador']], ['Puntaje', 1]], d.ultimas.map(x =>
+      `<tr><td>${esc(DESAFIOS[x.desafio] || x.desafio)}<small>${esc(NIVELES[x.nivel] || x.nivel)}, ${new Date(x.creada).toLocaleString('es', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</small></td>${persona ? '' : `<td>${quien(x)}</td>`}<td class="n">${+x.puntaje}/${+x.total}</td></tr>`)) +
     tabla('Preguntas más erradas', [['Pregunta'], ['Errores', 1]], d.erradas.map(x => {
       const p = preguntas[x.pregunta];
       return `<tr><td>${esc(p ? p.pregunta : x.pregunta)}<small>${p ? esc(p.respuesta.replace(/\.$/, '')) + '. ' : ''}${esc(LIBROS[x.pregunta.split(':')[0]] || '')}${p ? ', dificultad ' + p.dificultad : ''}</small></td><td class="n">${+x.errores} de ${+x.veces}</td></tr>`;
-    })) + `</div><p>Quedan ${+d.libres} seudónimos libres.</p>`;
+    })) + `</div>${persona ? '' : `<p>Quedan ${+d.libres} seudónimos libres.</p>`}`;
 }
 
+let turno = 0;
 async function cargar() {
+  const pedido = ++turno;
   aviso('Cargando…');
-  const {data, error} = await sb.rpc('panel', {p_dias: $('dias').value ? +$('dias').value : null});
+  const {data, error} = await sb.rpc('panel', {p_dias: $('dias').value ? +$('dias').value : null, ...persona && {p_jugador: persona.id}});
+  if (pedido !== turno) return;   // ya se pidió otra cosa
   if (error) {
     $('datos').hidden = true; $('entrar').hidden = false;
     aviso(error.code === '42501' ? 'Esa cuenta no figura como administradora. Falta agregarla en la tabla administradores.' : 'No se pudieron leer los datos: ' + error.message);
     return;
   }
   $('entrar').hidden = true; $('datos').hidden = false; aviso('');
+  $('persona').hidden = !persona; $('nombre').textContent = persona ? persona.nombre : '';
   pintar(data);
+}
+
+// Muestra a una sola persona, o a todas con null
+async function ver(p) {
+  persona = p;
+  await cargar();
+  scrollTo(0, 0);
+  if (persona) $('nombre').focus({preventScroll: true});
 }
 
 async function arrancar() {
@@ -120,6 +139,8 @@ async function arrancar() {
   };
   $('salir').onclick = async () => { await sb.auth.signOut(); location.reload(); };
   $('dias').onchange = cargar;
+  $('todos').onclick = () => ver(null);
+  $('todo').onclick = e => { const b = e.target.closest('.quien'); if (b) ver({id: b.dataset.id, nombre: b.textContent}); };
   await Promise.all(Object.keys(LIBROS).map(async l => {
     try { for (const p of (await (await fetch(`preguntas/${l}.json`)).json()).preguntas) preguntas[l + ':' + p.id] = p; } catch {}
   }));
