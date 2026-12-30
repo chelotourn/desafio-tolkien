@@ -180,7 +180,7 @@ h1{font-size:clamp(38px,6vw,52px)}
   <p class="lead" id="quien" hidden></p>
   <div id="codigo" hidden>
     <div><output id="codigo-texto"></output><button type="button" id="codigo-copiar">Copiar</button></div>
-    <p>Es tu código de recuperación. Con él seguís en otro dispositivo, desde la portada. Guardalo y no lo compartas: quien lo tenga entra a tu progreso.</p>
+    <p>Es tu código de recuperación. Con él podés tener tu seudónimo y tu progreso en múltiples dispositivos: usalo en la portada. Mantenlo en secreto, mantenlo a salvo.</p>
   </div>
   <div id="lugar-stats"></div>
   <div id="stats-datos"></div>
@@ -207,7 +207,7 @@ h1{font-size:clamp(38px,6vw,52px)}
   <p class="lead" id="puerta-texto"></p>
   <form id="puerta-form">
     <label for="puerta-codigo">Tu código de recuperación</label>
-    <input id="puerta-codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="037-ABCDE-FGHJK" required>
+    <input id="puerta-codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="037-ABCDE" required>
     <button class="go" id="puerta-entrar">Abrir la puerta</button>
   </form>
   <p id="puerta-aviso" role="status"></p>
@@ -500,6 +500,7 @@ async function entrar() {
     if (!r.ok) throw 0;
     const d = await r.json();
     if (!d) return decir('Las puertas siguen cerradas. Revisá que el código esté completo.');
+    if (d.espera) return decir('Demasiados intentos con ese número. Probá de nuevo en una hora.');
     if (d.jugador !== yo) {
       // Si acá jugaba otro seudónimo, su progreso no se mezcla: queda en la base y vuelve con su código
       if (antes) {

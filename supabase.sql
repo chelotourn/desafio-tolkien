@@ -75,11 +75,27 @@ insert into public.seudonimos (nombre) select n from (values
 ) as lista(n)
 where not exists (select 1 from public.seudonimos s where s.nombre = lista.n);
 
--- La parte secreta del código de recuperación. No cambia aunque el jugador cambie de seudónimo.
+-- El código de recuperación, por ejemplo 037-K7QM4: el número del primer seudónimo elegido y cinco signos al azar.
+-- No cambia aunque el jugador cambie de seudónimo.
 create table if not exists public.jugadores (
   jugador  uuid primary key,
-  secreto  text not null unique
+  numero   int,
+  secreto  text not null
 );
+-- La versión anterior usaba códigos de diez signos: se acortan a los cinco primeros
+alter table public.jugadores add column if not exists numero int;
+alter table public.jugadores drop constraint if exists jugadores_secreto_key;
+update public.jugadores set secreto = left(secreto, 5) where length(secreto) > 5;
+update public.jugadores j set numero = s.id from public.seudonimos s where s.jugador = j.jugador and j.numero is null;
+delete from public.jugadores where numero is null;
+create unique index if not exists jugadores_codigo on public.jugadores (numero, secreto);
+
+-- Códigos errados de la última hora, para que no se puedan adivinar probando
+create table if not exists public.intentos (
+  numero   int not null,
+  momento  timestamptz not null default now()
+);
+create index if not exists intentos_numero on public.intentos (numero, momento);
 
 -- Quién puede ver el panel
 create table if not exists public.administradores (
@@ -92,7 +108,8 @@ alter table public.respuestas enable row level security;
 alter table public.administradores enable row level security;
 alter table public.seudonimos enable row level security;
 alter table public.jugadores enable row level security;
-revoke all on public.partidas, public.respuestas, public.administradores, public.seudonimos, public.jugadores from public, anon, authenticated;
+alter table public.intentos enable row level security;
+revoke all on public.partidas, public.respuestas, public.administradores, public.seudonimos, public.jugadores, public.intentos from public, anon, authenticated;
 
 -- El juego guarda una partida terminada. El puntaje se calcula acá, a partir de las respuestas.
 create or replace function public.guardar_partida(
@@ -166,27 +183,30 @@ begin
   return p_nombre;
 end $$;
 
--- Diez signos al azar, sin 0, 1, I ni O, que se confunden al copiarlos
+-- Cinco signos al azar, sin 0, 1, I ni O, que se confunden al copiarlos
 create or replace function public.nuevo_secreto() returns text
 language sql volatile set search_path = '' as $$
   select string_agg(substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ', (get_byte(a.b, i) & 31) + 1, 1), '')
-  from (select sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())) as b) a, generate_series(0, 9) i
+  from (select sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())) as b) a, generate_series(0, 4) i
 $$;
 
 -- Todo lo que hace falta para mostrar el mismo progreso en cualquier dispositivo.
--- Solo para quien tiene seudónimo. La primera vez le crea el código, por ejemplo 037-K7QM4-XWP9D.
+-- Solo para quien tiene seudónimo. La primera vez le crea el código, por ejemplo 037-K7QM4.
 create or replace function public.progreso(p_jugador uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
-  v_id int; v_nombre text; v_secreto text;
+  v_id int; v_nombre text; v_numero int; v_secreto text;
 begin
   select id, nombre into v_id, v_nombre from public.seudonimos where jugador = p_jugador;
   if not found then return null; end if;
-  insert into public.jugadores (jugador, secreto) values (p_jugador, public.nuevo_secreto()) on conflict (jugador) do nothing;
-  select secreto into v_secreto from public.jugadores where jugador = p_jugador;
+  loop
+    select numero, secreto into v_numero, v_secreto from public.jugadores where jugador = p_jugador;
+    exit when found;
+    insert into public.jugadores (jugador, numero, secreto) values (p_jugador, v_id, public.nuevo_secreto()) on conflict do nothing;
+  end loop;
   return jsonb_build_object(
     'seudonimo', v_nombre,
-    'codigo', case when v_id < 1000 then lpad(v_id::text, 3, '0') else v_id::text end || '-' || left(v_secreto, 5) || '-' || right(v_secreto, 5),
+    'codigo', case when v_numero < 1000 then lpad(v_numero::text, 3, '0') else v_numero::text end || '-' || v_secreto,
     'mejores', (select coalesce(jsonb_agg(x), '[]') from (
         select desafio, nivel, max(puntaje) as puntaje from public.partidas where jugador = p_jugador group by 1, 2) x),
     'preguntas', (select coalesce(jsonb_object_agg(x.pregunta, jsonb_build_array(x.bien, x.mal)), '{}') from (
@@ -199,17 +219,28 @@ begin
 end $$;
 
 -- Entra con un código. Sin distinguir mayúsculas, guiones ni espacios. Si el código no existe, no devuelve nada.
+-- Con diez errores en una hora para un mismo número, ese número queda en espera.
 -- Si en ese navegador se jugó de forma anónima, esas partidas se suman al seudónimo recuperado.
 create or replace function public.recuperar(p_codigo text, p_jugador uuid default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   limpio text := regexp_replace(upper(coalesce(p_codigo, '')), '[^A-Z0-9]', '', 'g');
-  duenio uuid; datos jsonb;
+  num int; duenio uuid; datos jsonb;
 begin
-  if limpio !~ '^[0-9]{3,7}[2-9A-HJ-NP-Z]{10}$' then return null; end if;
-  -- Se busca por la parte secreta: así un código viejo sirve aunque después se haya cambiado de seudónimo
-  select jugador into duenio from public.jugadores where secreto = right(limpio, 10);
-  if not found or not exists (select 1 from public.seudonimos where jugador = duenio) then return null; end if;
+  if limpio !~ '^[0-9]{3,6}[2-9A-HJ-NP-Z]{5}$' then return null; end if;
+  num := left(limpio, -5)::int;
+  if not exists (select 1 from public.jugadores where numero = num) then return null; end if;
+  -- De a un intento por vez para cada número, así muchos pedidos juntos no se saltean el límite
+  perform pg_advisory_xact_lock(7301, num);
+  delete from public.intentos where momento < now() - interval '1 hour';
+  if (select count(*) from public.intentos where numero = num) >= 10 then
+    return jsonb_build_object('espera', true);
+  end if;
+  select jugador into duenio from public.jugadores where numero = num and secreto = right(limpio, 5);
+  if not found or not exists (select 1 from public.seudonimos where jugador = duenio) then
+    insert into public.intentos (numero) values (num);
+    return null;
+  end if;
   if p_jugador is not null and p_jugador <> duenio
      and not exists (select 1 from public.seudonimos where jugador = p_jugador) then
     update public.partidas set jugador = duenio where jugador = p_jugador;
