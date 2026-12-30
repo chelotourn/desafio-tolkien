@@ -140,7 +140,7 @@ h1{font-size:clamp(38px,6vw,52px)}
   <button class="go" id="start" disabled>Cargando preguntas…</button>
   <button type="button" class="plain" id="ver-stats" hidden>Ver tus estadísticas</button>
   <p class="best" id="aviso" role="status"></p>
-  <p class="best" id="privado" hidden>Al terminar cada partida se envían el puntaje y qué preguntas acertaste, con un identificador anónimo de este navegador o el seudónimo que elijas.</p>
+  <p class="best" id="privado" hidden>Al terminar cada partida guardamos tu puntaje y tus aciertos. Podés elegir un seudónimo o permanecer anónimo.</p>
 </section>
 
 <style>
@@ -178,8 +178,10 @@ h1{font-size:clamp(38px,6vw,52px)}
 #nombres button{padding:10px 12px;min-height:56px;background:var(--panel);border:2px solid var(--line);border-radius:10px;line-height:1.2;font-weight:700}
 #nombres button:not(:disabled):hover{border-color:var(--sun)}
 #nombres button:disabled{cursor:default;opacity:.6}
-#otros{margin-top:12px;width:100%;background:none;border:2px solid var(--line);border-radius:10px;color:var(--sun);font-weight:700}
+#otros{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;width:100%;background:none;border:2px solid var(--line);border-radius:10px;color:var(--sun);font-weight:700}
 #otros:hover{border-color:var(--sun)}
+#otros svg{transition:transform .4s}
+#otros:not(:disabled):hover svg{transform:rotate(-180deg)}
 #quien b{color:var(--sun)}
 #quien button{background:none;border:0;padding:4px 8px;text-decoration:underline;text-underline-offset:4px}
 </style>
@@ -187,7 +189,7 @@ h1{font-size:clamp(38px,6vw,52px)}
   <h3 id="seu-titulo" tabindex="-1">Elegí un seudónimo único para tu puntuación</h3>
   <p id="seu-texto" role="status"></p>
   <div id="nombres"></div>
-  <button type="button" id="otros">Mostrar otros 8</button>
+  <button type="button" id="otros"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4v6h6"/><path d="M4.2 15a8.5 8.5 0 1 0 1.9-8.9L3.5 10"/></svg>Más opciones</button>
 </div>
 
 <style>
