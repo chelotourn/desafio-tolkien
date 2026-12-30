@@ -13,7 +13,7 @@ Un juego de preguntas y respuestas sobre los libros de J. R. R. Tolkien. Elegís
 - **5 grandes desafíos** de 15 preguntas que mezclan varios libros, incluido «¡Poseo las Varas de los Cinco Magos!».
 - **Un paisaje ilustrado** para cada desafío.
 - **Preguntas que no se repiten enseguida:** salen primero las que menos viste.
-- **Tus estadísticas:** aciertos por libro, últimas partidas y las preguntas que más erraste.
+- **Tus estadísticas:** aciertos por libro, últimas partidas y las preguntas que más erraste, en total o por nivel.
 - **Seudónimos** basados en las obras, únicos para cada jugador. También se puede jugar de forma anónima.
 - **El mismo progreso en todos tus dispositivos:** con seudónimo tenés un código de recuperación en las estadísticas. En la portada, «Conozco la frase que abre la puerta» lo pide y trae tus puntajes.
 

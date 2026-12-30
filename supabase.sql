@@ -212,6 +212,12 @@ begin
     'preguntas', (select coalesce(jsonb_object_agg(x.pregunta, jsonb_build_array(x.bien, x.mal)), '{}') from (
         select r.pregunta, count(*) filter (where r.acierto) as bien, count(*) filter (where not r.acierto) as mal
         from public.respuestas r join public.partidas p on p.id = r.partida where p.jugador = p_jugador group by 1) x),
+    -- Lo mismo, separado por nivel: {"frodo": {"el-hobbit:12": [2, 1]}}
+    'niveles', (select coalesce(jsonb_object_agg(y.nivel, y.preguntas), '{}') from (
+        select x.nivel, jsonb_object_agg(x.pregunta, jsonb_build_array(x.bien, x.mal)) as preguntas from (
+          select p.nivel, r.pregunta, count(*) filter (where r.acierto) as bien, count(*) filter (where not r.acierto) as mal
+          from public.respuestas r join public.partidas p on p.id = r.partida where p.jugador = p_jugador group by 1, 2) x
+        group by 1) y),
     'partidas', (select coalesce(jsonb_agg(x), '[]') from (
         select id, floor(extract(epoch from creada) * 1000)::bigint as fecha, desafio as cat, nivel, puntaje as puntos, total
         from public.partidas where jugador = p_jugador order by creada desc limit 500) x)
