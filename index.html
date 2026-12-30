@@ -302,6 +302,10 @@ h1{font-size:clamp(38px,6vw,52px)}
 <style>
 .score{font:800 clamp(72px,13vw,112px)/1 Alegreya,serif;color:var(--sun)}
 #end h2{font-size:34px;outline:0}
+.hazana{margin:12px 0 4px;font-size:21px;line-height:1.35;font-weight:700;color:var(--sun)}
+.gloria .score{width:fit-content;transform-origin:0 60%;animation:gloria 1.1s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes gloria{0%{transform:scale(.3);opacity:0}55%{transform:scale(1.25);opacity:1}100%{transform:none}}
+#fuegos{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
 #end .go{margin-top:22px}
 .plain{margin:22px 0 0 8px;background:none;border:0;text-decoration:underline;text-underline-offset:4px;padding:10px}
 #miss{margin-top:28px}
@@ -313,7 +317,8 @@ h1{font-size:clamp(38px,6vw,52px)}
 </style>
 <section id="end" hidden>
   <p class="score" id="score"></p>
-  <h2 id="verdict" tabindex="-1"></h2>
+  <h2 id="verdict" tabindex="-1" aria-describedby="hazana"></h2>
+  <p class="hazana" id="hazana" hidden></p>
   <p class="lead" id="record"></p>
   <div id="lugar-fin"></div>
   <button class="go" id="again">Jugar otra vez</button><button class="plain" id="back">Cambiar libro o nivel</button>
@@ -801,18 +806,109 @@ function estadisticas() {
   ver('stats'); scrollTo(0, 0); $('stats-titulo').focus({preventScroll: true});
 }
 
+// Mensaje según el puntaje: todo bien, 80 % o más, la mitad o más, y menos de la mitad.
+// Los grandes desafíos tienen uno más, para 4 aciertos o menos
+const FINALES = {
+  'el-hobbit': ['Te ganaste tu catorceava parte del tesoro', 'Gandalf tenía razón: sos un saqueador experto', 'Saliste sin pañuelo, pero llegaste a la Montaña', 'Los trolls ya discuten cómo cocinarte'],
+  'la-comunidad-del-anillo': ['El Concilio de Elrond te guarda un lugar en la Comunidad', 'Cruzaste el puente de Khazad-dûm justo a tiempo', 'Llegaste a Rivendel, pero con una herida en el hombro', 'Te quedaste dormido contra el Viejo Hombre-Sauce'],
+  'las-dos-torres': ['Ni Legolas ni Gimli: la cuenta la ganaste vos', 'Háma te dejó pasar con la vara: tenés con qué terminar la tarea', 'Aguantaste la noche en el Abismo de Helm', 'Miraste la piedra y el Ojo te observa'],
+  'el-retorno-del-rey': ['Los juglares cantan tu historia en el Campo de Cormallen', 'Llegaste al Pelennor cuando más te necesitaban', 'Subiste al Monte del Destino, pero a cuestas de Sam', 'Te diste media vuelta justo frente a las llamas del Orodruin'],
+  'silmarillion-1': ['Cantaste con los Ainur sin errar una nota', 'Viste la luz de los Dos Árboles', 'Cruzaste el hielo del Helcaraxë a pie: tardaste, pero llegaste', 'Desafinaste más que Melkor'],
+  'silmarillion-2': ['Encontraste la entrada oculta de Gondolin', 'Melian te deja cruzar su cerco', 'Aguantaste el sitio hasta la Llama Súbita', 'Te perdiste en el bosque de Nan Elmoth'],
+  'silmarillion-3': ['Saliste de Angband con un Silmaril en la mano', 'Huan habló, y fue para felicitarte', 'Llegaste a la puerta de Angband, pero el lobo estaba despierto', 'Te miró Glaurung y te olvidaste de todas las respuestas'],
+  'silmarillion-4': ['Escapaste con Elendil y salvaste las siete piedras', 'Rescataste el fruto del Árbol Blanco', 'Te ofrecieron uno de los Nueve y dudaste', 'Le creíste todo a Annatar'],
+  'obras-menores': ['Tu hoja ya es un árbol entero', 'Volviste con el tesoro, y el dragón te lo carga', 'La hoja te quedó muy bien. Falta el árbol', 'Te vinieron a buscar y no habías hecho la valija'],
+  'biografia': ['Los Inklings te guardan una silla en el pub', 'El T. C. B. S. te invita a tomar el té', 'Escribiste una buena línea, pero perdiste la servilleta', 'Te subiste al auto con Tolkien al volante'],
+  'gran-anillos': ['Fuiste y volviste de Mordor, y todavía te queda pan de lembas', 'Te ofrecen un lugar en la última nave, si querés', 'Llegaste a Mordor, pero no sabés cómo volver', 'El Anillo ya decidió por vos', 'Sauron recuperó el Anillo, y se lo diste en la mano'],
+  'gran-silmarillion': ['Los tres Silmarils están a salvo, brillando sobre tu pecho', 'Eärendil te lleva a dar una vuelta en su nave', 'Te perdiste entre tantos Finwefines y Finfifines', 'Juraste el juramento de Fëanor sin leer la letra chica', 'Te arrojaron al Vacío, y Melkor pidió que lo cambien de lugar'],
+  'gran-hobbit-anillos': ['Tu nombre va en el Libro Rojo, después de Bilbo y Frodo', 'Bilbo te deja leer el manuscrito antes que a nadie', 'Fuiste y volviste, pero te perdiste la mitad del camino', 'Volviste y los Sacovilla-Bolsón ya están redecorando tu casa', 'La Comarca arde, y Zarquino te manda las gracias'],
+  'gran-mayores': ['Vos estuviste ahí, hace 3000 años', 'Gandalf te consulta cuando tiene dudas', 'Sabés de historia lo mismo que un hobbit: mucho de la Comarca y poco del resto', 'Supongo que alcanzaría para contar una historia en Bree, y poco más', 'Ilúvatar está pensando en empezar la Música de nuevo'],
+  // La burla de Saruman a Gandalf en Orthanc, y cómo termina la escena
+  'gran-varas': ['Tenés las cinco varas, las llaves de Barad\u2011dûr y las coronas de los siete reyes', 'Ya tenés las varas y las llaves: solo te faltan las siete coronas', 'Buen intento, pero necesitarás botas mucho más grandes que las que ahora calzás', 'Tu vara está rota', 'Ni vara ni coronas: te volvés a Valinor en un barquito, tarareando'],
+};
+// Segunda línea del final, solo para la partida perfecta en Morgoth: una por desafío
+const HAZANAS = {
+  'el-hobbit': 'Smaug te regaló la Montaña entera, te pidió perdón por el desorden y hasta te sirvió una copa',
+  // Lo que Gandalf le dice al Balrog en el puente
+  'la-comunidad-del-anillo': 'Sos un servidor del Fuego Secreto y copropietario de la llama de Anor',
+  'las-dos-torres': 'Bárbol se apuró por primera vez en tres edades solo para felicitarte, y tardó apenas 20 minutos',
+  'el-retorno-del-rey': 'Aragorn te pidió que oficiaras su boda y te nombró su nuevo Senescal… por si acaso',
+  'silmarillion-1': 'Ilúvatar detuvo la Música para que el final lo cantes vos, y les dio manos a los Ainur solo para que puedan aplaudirte',
+  'silmarillion-2': 'Le hiciste ocho heridas a Morgoth, una de propina, pero al caer al suelo igual inundó Arda',
+  'silmarillion-3': 'Morgoth te dio encantado los otros dos Silmarils, y te llevaste a Carcharoth para que Huan tenga con quien jugar',
+  'silmarillion-4': 'Ilúvatar sacó una nueva isla del fondo del mar para que reines vos, y de paso hizo que ahora el mundo sea cuadrado',
+  'obras-menores': 'El Rey de Fantasía te dio la estrella y no piensa pedírtela de vuelta. Hubo fiesta, y de regreso pidieron un taxi',
+  'biografia': 'Tolkien volvió a escribir todo desde el principio solo para incluirte, y hasta hizo varias versiones en distintas servilletas',
+  'gran-anillos': 'El Anillo Único se tiró solo al fuego apenas te vio llegar. Después te tomaste un águila de regreso y llegaste a tiempo para la boda',
+  'gran-silmarillion': 'Fëanor pidió perdón en Mandos solo para poder ir a saludarte, y hasta comentó que a vos los Silmarils te quedan mejor',
+  'gran-hobbit-anillos': 'Gwaihir dice que a vos sí te lleva volando hasta Mordor, y de regreso te presenta a su hermano, que anda buscando trabajo',
+  'gran-mayores': 'Los Valar te guardan un trono en el Anillo del Juicio, al lado de Manwë, y algunos Ainur de fuera de Arda ya te echaron el ojo',
+  'gran-varas': 'Los herreros de Nogrod y de Faërie te fabrican una bonita estantería para las cinco varas y las siete coronas. Las llaves las cargás vos',
+};
+// Fuegos artificiales dignos de Gandalf: el primero sale del puntaje. Duran unos seis segundos
+function fuegos() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  document.getElementById('fuegos')?.remove();
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  if (!x) return;
+  c.id = 'fuegos'; c.setAttribute('aria-hidden', 'true'); document.body.append(c);
+  const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  c.width = W * dpr; c.height = H * dpr; x.scale(dpr, dpr); x.lineCap = 'round';
+  const css = getComputedStyle(document.body), sol = css.getPropertyValue('--sun').trim() || '#ffd166';
+  const colores = [sol, '#ffd166', '#ff6b5e', '#7ee0a1', '#7cc7ff', '#e7a3ff', '#fff6d8'];
+  // Se mide sin la animación, que arranca con el puntaje achicado
+  $('score').style.animation = 'none';
+  const caja = $('score').getBoundingClientRect(); $('score').style.animation = '';
+  const azar = (a, b) => a + Math.random() * (b - a);
+  const oy = caja.top + caja.height / 2, ox = caja.left + caja.width / 2;
+  let cohetes = [], chispas = [], antes = 0, inicio = 0;
+  const estallar = (px, py, fuerza) => {
+    const a = colores[Math.random() * colores.length | 0], b = colores[Math.random() * colores.length | 0];
+    for (let i = 0, n = 70; i < n; i++) {
+      const ang = i / n * Math.PI * 2 + azar(-.05, .05), v = fuerza * (i % 3 ? azar(.8, 1) : azar(.3, .6));
+      chispas.push({x: px, y: py, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vida: 0, dura: azar(1, 1.7), color: i % 3 ? a : b});
+    }
+  };
+  // Momento de salida y punto donde estalla cada cohete
+  const salidas = Array.from({length: 11}, (_, i) => ({t: .45 + i * .38, x: W * azar(.1, .9), y: H * azar(.08, .5)}));
+  const cuadro = ahora => {
+    if (!c.isConnected) return;
+    if ($('end').hidden) return c.remove();
+    if (!inicio) { inicio = antes = ahora; estallar(ox, oy, 300); }
+    const dt = Math.min((ahora - antes) / 1000, .05), t = (ahora - inicio) / 1000; antes = ahora;
+    while (salidas.length && salidas[0].t <= t) { const s = salidas.shift(); cohetes.push({...s, x0: s.x + azar(-50, 50), y0: H + 10, p: 0}); }
+    x.clearRect(0, 0, W, H);
+    cohetes = cohetes.filter(k => {
+      k.p += dt / .65;
+      if (k.p >= 1) { estallar(k.x, k.y, azar(190, 330)); return false; }
+      const e = q => { const f = 1 - (1 - q) ** 2; return [k.x0 + (k.x - k.x0) * f, k.y0 + (k.y - k.y0) * f]; };
+      x.globalAlpha = .9; x.strokeStyle = '#fff6d8'; x.lineWidth = 2.5;
+      x.beginPath(); x.moveTo(...e(Math.max(0, k.p - .09))); x.lineTo(...e(k.p)); x.stroke();
+      return true;
+    });
+    chispas = chispas.filter(k => {
+      k.vida += dt;
+      if (k.vida >= k.dura) return false;
+      const roce = Math.exp(-1.9 * dt);
+      k.vx *= roce; k.vy = k.vy * roce + 95 * dt; k.x += k.vx * dt; k.y += k.vy * dt;
+      x.globalAlpha = 1 - (k.vida / k.dura) ** 2; x.strokeStyle = k.color; x.lineWidth = 2.6;
+      x.beginPath(); x.moveTo(k.x - k.vx * .07, k.y - k.vy * .07); x.lineTo(k.x, k.y); x.stroke();
+      return true;
+    });
+    if (salidas.length || cohetes.length || chispas.length) requestAnimationFrame(cuadro); else c.remove();
+  };
+  requestAnimationFrame(cuadro);
+}
 function final() {
   const t = puntos();
   ver('end'); sendero();
-  const total = est.ronda.length, uno = !categoria(est.cat).une;
+  const total = est.ronda.length;
   $('score').textContent = `${t}/${total}`;
-  $('verdict').textContent = t === total ? 'Partida perfecta' : t >= total * .8 ? (uno ? 'Conocés muy bien el libro' : 'Conocés muy bien la Tierra Media') : t >= total / 2 ? 'Buen viaje' : uno ? 'Hora de releer el libro' : 'Hora de volver a los libros';
-  // Guiño a la burla de Saruman a Gandalf en Orthanc, y a cómo termina la escena
-  if (est.cat === 'gran-varas') $('verdict').textContent = t === total ? 'Tenés las cinco varas, las llaves de Barad\u2011dûr y las coronas de los siete reyes'
-    : t >= total / 2 ? 'Buen intento, pero te faltan las botas varios números más grandes' : 'Tu vara está rota';
-  if (est.cat === 'gran-varas' && t < total && t >= total * .8) $('verdict').textContent = 'Ya tenés las varas y las llaves: solo te faltan las botas';
-  // Lo que Gandalf le dice al Balrog en el puente
-  if (est.cat === 'la-comunidad-del-anillo' && est.nivel === 'morgoth' && t === total) $('verdict').textContent = 'Sos un servidor del Fuego Secreto';
+  const rango = t === total ? 0 : t >= total * .8 ? 1 : t >= total / 2 ? 2 : total > 10 && t < 5 ? 4 : 3;
+  const gloria = !rango && est.nivel === 'morgoth';
+  $('verdict').textContent = FINALES[est.cat][rango];
+  $('hazana').hidden = !gloria; $('hazana').textContent = gloria ? HAZANAS[est.cat] : '';
+  $('end').classList.toggle('gloria', gloria);
   $('record').textContent = est.nota;
   const mal = est.ronda.map((_, i) => i).filter(i => !acierto(i));
   $('miss').innerHTML = mal.length ? '<h3>Para repasar</h3><ul>' + mal.map(i => {
@@ -820,6 +916,7 @@ function final() {
     return `<li>${esc(p.pregunta)}<p><b>${esc(p.respuesta)}</b> (elegiste: ${esc(est.resp[i])})</p></li>`;
   }).join('') + '</ul>' : '';
   $('verdict').focus({preventScroll: true});
+  if (gloria) fuegos();
 }
 
 const fila = c =>
