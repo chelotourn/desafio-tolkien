@@ -5,6 +5,23 @@
 <title>Desafío Tolkien</title>
 <meta name="claude:search" content="Juego de preguntas y respuestas en español sobre los libros de Tolkien: El Hobbit, El Señor de los Anillos, El Silmarillion, las obras menores y la biografía de Carpenter. Se elige un nivel (Nazgûl, Sauron, Morgoth o Frodo) y un libro o un gran desafío, y cada partida saca 10 o 15 preguntas con 4 opciones. Un caminante avanza por un paisaje ilustrado, y una pantalla de estadísticas muestra aciertos por libro. Trivia, quiz, cuestionario.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="¿Cuánto sabés de la Tierra Media? 610 preguntas sobre El Hobbit, El Señor de los Anillos, El Silmarillion y más. Elige tu nivel y sal al camino.">
+<!-- Vista previa al compartir el enlace. Si cambia la dirección del juego, cambiarla también acá -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_UY">
+<meta property="og:site_name" content="Desafío Tolkien">
+<meta property="og:title" content="Desafío Tolkien">
+<meta property="og:description" content="¿Cuánto sabés de la Tierra Media? 610 preguntas sobre El Hobbit, El Señor de los Anillos, El Silmarillion y más. Elige tu nivel y sal al camino.">
+<meta property="og:url" content="https://chelotourn.github.io/desafio-tolkien/">
+<meta property="og:image" content="https://chelotourn.github.io/desafio-tolkien/iconos/compartir.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Un caminante frente a una montaña nevada con un dragón rojo, y los cuatro niveles del juego">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Desafío Tolkien">
+<meta name="twitter:description" content="¿Cuánto sabés de la Tierra Media? 610 preguntas sobre El Hobbit, El Señor de los Anillos, El Silmarillion y más. Elige tu nivel y sal al camino.">
+<meta name="twitter:image" content="https://chelotourn.github.io/desafio-tolkien/iconos/compartir.jpg">
 <link rel="icon" href="iconos/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="iconos/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="iconos/favicon-180.png">
@@ -115,9 +132,11 @@ main{display:grid;align-content:center;padding:28px max(5vw,18px) 36px}
 main>section{width:100%;max-width:580px;margin-inline:auto}
 h1{font-size:clamp(38px,6vw,52px)}
 .lead{margin-top:12px;color:var(--soft);font-size:19px}
+#saludo{display:block;color:var(--ink);font-size:1.15em}
+#saludo b{color:var(--sun)}
 .cats{margin:20px 0;border:0;padding:0}
 #cats{display:grid;gap:7px}
-#start{width:100%;position:sticky;bottom:16px;box-shadow:0 0 0 8px var(--bg)}
+#start{width:100%}
 .cats legend{padding:0 0 10px;font-weight:700}
 .cats label{display:flex;align-items:center;gap:12px;padding:9px 14px;min-height:46px;background:var(--panel);border:2px solid var(--line);border-radius:10px;cursor:pointer}
 .cats label:has(:checked){border-color:var(--sun)}
@@ -149,9 +168,9 @@ h1{font-size:clamp(38px,6vw,52px)}
 <main>
 <section id="home">
   <h1>Desafío Tolkien</h1>
-  <p class="lead">Elegí el nivel en la imagen y el libro en la lista.</p>
+  <p class="lead"><span id="saludo" hidden></span>Elige el nivel en la imagen y el libro en la lista.</p>
   <p id="desc" aria-live="polite"></p>
-  <fieldset class="cats"><legend>Elegí un libro</legend><div id="cats"></div></fieldset>
+  <fieldset class="cats"><legend>Elige un libro</legend><div id="cats"></div></fieldset>
   <button class="go" id="start" disabled>Cargando preguntas…</button>
   <div id="accesos">
     <button type="button" id="ver-stats" hidden>Ver tus estadísticas<small>Aciertos, partidas y qué repasar</small></button>
@@ -242,7 +261,7 @@ h1{font-size:clamp(38px,6vw,52px)}
 #quien button{background:none;border:0;padding:4px 8px;text-decoration:underline;text-underline-offset:4px}
 </style>
 <div id="seudonimo" hidden>
-  <h3 id="seu-titulo" tabindex="-1">Elegí un seudónimo único para tu puntuación</h3>
+  <h3 id="seu-titulo" tabindex="-1">Elige un seudónimo único para tu puntuación</h3>
   <p id="seu-texto" role="status"></p>
   <div id="nombres"></div>
   <button type="button" id="otros"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4v6h6"/><path d="M4.2 15a8.5 8.5 0 1 0 1.9-8.9L3.5 10"/></svg>Más opciones</button>
@@ -405,7 +424,7 @@ async function ofrecer(lugar) {
   const este = ++pedido;
   $(lugar).append($('seudonimo'));
   $('seudonimo').hidden = false; $('otros').hidden = false; $('otros').disabled = true;
-  $('seu-titulo').textContent = 'Elegí un seudónimo único para tu puntuación';
+  $('seu-titulo').textContent = 'Elige un seudónimo único para tu puntuación';
   $('seu-texto').textContent = seudonimo() ? `Si elegís otro, ${seudonimo()} queda libre para los demás.` : 'Si no elegís ninguno, tu puntaje se guarda anónimo.';
   $('nombres').innerHTML = '<button type="button" disabled>…</button>'.repeat(8);
   try {
@@ -446,7 +465,7 @@ async function tomar(nombre) {
       if (este === pedido && codigo()) $('seu-texto').textContent = `Tu código de recuperación es ${codigo()}. Sirve para seguir en otro dispositivo, y lo encontrás siempre en las estadísticas.`;
       return;
     }
-    texto = `Alguien acaba de tomar ${nombre}. Elegí otro.`;
+    texto = `Alguien acaba de tomar ${nombre}. Elige otro.`;
     for (const b of botones) if (b.textContent === nombre) b.remove();
   } catch { texto = 'No se pudo guardar. Probá otra vez en un rato.'; }
   if (este !== pedido) return;
@@ -488,7 +507,7 @@ async function traer() {
     if (!r.ok || id !== jugador()) return;
     const d = await r.json();
     if (d) unir(d); else { borrar('seudonimo'); borrar('codigo'); }
-    if (!$('home').hidden) mejores();
+    if (!$('home').hidden) { mejores(); saludar(); }
     if (!$('stats').hidden) { quien(); pintarStats(); }
   } catch {}
 }
@@ -589,7 +608,23 @@ function elegirNivel(id) {
   mejores();
 }
 
+// Con seudónimo, la portada saluda. El saludo cambia al azar en cada visita, sin repetir el anterior
+// {n} es el seudónimo
+const SALUDOS = ['¡Salve, {n}!', '¡Aiya, {n}!', '¡Mae govannen, {n}!',
+  'Elen síla lúmenn’ omentielvo, {n}',               // Frodo a Gildor: una estrella brilla en la hora de nuestro encuentro
+  '¡Westu {n} hál!',                                 // Rohan
+  '¡A vuestro servicio y al de vuestra familia, {n}!', // los enanos
+  '¡Buenos días, {n}! Si es que son buenos',         // Bilbo y Gandalf
+  '¡Ai na vedui, {n}!'];                             // Glorfindel a Aragorn: ¡ah, por fin!
+let saludo = '';
+function saludar(otro) {
+  if (otro || !saludo) saludo = mezclar(SALUDOS.filter(x => x !== saludo))[0];
+  const n = seudonimo();
+  $('saludo').hidden = !n;
+  $('saludo').innerHTML = n ? saludo.replace('{n}', () => `<b>${esc(n)}</b>`) : '';
+}
 function inicio() {
+  saludar(true);
   est = null; ver('home'); sendero(); mejores(); marcarSeccion(true);
 }
 // Mejor puntaje en el nivel elegido, o null si todavía no se completó ninguna partida (un 0 también cuenta)
@@ -856,7 +891,7 @@ $('codigo-copiar').onclick = async () => {
 addEventListener('keydown', e => {
   if (!$('play').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-4]$/.test(e.key)) responder(e.key - 1);
 });
-ver('home'); sendero(); elegirNivel(nivel.id); marcarSeccion();
+ver('home'); sendero(); elegirNivel(nivel.id); marcarSeccion(); saludar();
 
 async function arrancar(previo) {
   try {
