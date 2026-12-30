@@ -59,9 +59,11 @@ body:not([data-vista=home]) #niveles [aria-pressed=true] span{--baja:4px}
 body:not([data-vista=home]) #niveles{justify-content:flex-start}
 body:not([data-vista=home]) #niveles [aria-pressed=false],[data-vista=stats] #niveles,[data-vista=puerta] #niveles{display:none}
 body:not([data-vista=home]) #niveles button{cursor:default;pointer-events:none}
-body:not([data-vista=home]) #niveles img{transform:none;width:52px;height:52px}
+/* En la partida, el nivel que se juega va más grande que en la portada */
+body:not([data-vista=home]) #niveles img{transform:none;width:82px;height:82px}
+body:not([data-vista=home]) #niveles button{width:96px;font-size:17px}
 @media(min-width:520px){[data-vista=home] #niveles{justify-content:space-between;grid-template-columns:repeat(4,calc(var(--b)/2 + 5px)) 1fr}[data-vista=home] #niveles [data-n=frodo]{justify-self:end;margin-right:14px}}
-@media(min-width:900px){.scene,[data-vista=home] .scene{height:100vh;position:sticky;top:0}#niveles{top:34px}#niveles button{width:104px;font-size:19px;--baja:11px}#niveles img{width:92px;height:92px}#niveles{padding:0 30px}[data-vista=home] #niveles{--b:112px;row-gap:18px}[data-vista=home] #niveles [data-n=frodo]{margin-right:0}[data-vista=home] #niveles [data-n=frodo] img{width:128px;height:128px}[data-vista=home] #niveles [data-n=frodo]{--baja:14px;font-size:20px}}
+@media(min-width:900px){.scene,[data-vista=home] .scene{height:100vh;position:sticky;top:0}#niveles{top:34px}#niveles button{width:104px;font-size:19px;--baja:11px}#niveles img{width:92px;height:92px}#niveles{padding:0 30px}body:not([data-vista=home]) #niveles img{width:136px;height:136px}body:not([data-vista=home]) #niveles button{width:150px;font-size:21px}[data-vista=home] #niveles{--b:112px;row-gap:18px}[data-vista=home] #niveles [data-n=frodo]{margin-right:0}[data-vista=home] #niveles [data-n=frodo] img{width:128px;height:128px}[data-vista=home] #niveles [data-n=frodo]{--baja:14px;font-size:20px}}
 </style>
 <div class="scene">
 <svg viewBox="0 0 600 520" preserveAspectRatio="xMidYMax meet" id="lienzo" role="img" aria-label="Un caminante en el sendero hacia una montaña solitaria al amanecer, con un dragón en el cielo">
@@ -138,9 +140,11 @@ h1{font-size:clamp(38px,6vw,52px)}
 #desc{margin-top:12px;padding:10px 14px;background:var(--panel);border-radius:10px}
 #desc b{color:var(--sun)}
 .best{margin-top:18px;color:var(--soft)}
-#ver-stats,#ver-puerta{display:block;margin:22px auto 0}
-#ver-puerta{margin-top:6px}
-#ver-puerta small{display:inline-block;width:100%;font-size:15px;color:var(--soft)}
+/* Accesos secundarios: mezclan el acento con el fondo, así acompañan la paleta de cada paisaje */
+#accesos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:34px;padding-top:28px;border-top:2px solid var(--line)}
+#accesos button{padding:12px 16px;min-height:64px;background:color-mix(in srgb,var(--sun) 13%,var(--bg));border:2px solid color-mix(in srgb,var(--sun) 50%,var(--bg));border-radius:10px;font-weight:700;line-height:1.25;color:var(--sun)}
+#accesos button:hover{border-color:var(--sun)}
+#accesos small{display:block;margin-top:3px;font-size:15px;font-weight:400;color:var(--ink)}
 </style>
 <main>
 <section id="home">
@@ -149,8 +153,10 @@ h1{font-size:clamp(38px,6vw,52px)}
   <p id="desc" aria-live="polite"></p>
   <fieldset class="cats"><legend>Elegí un libro</legend><div id="cats"></div></fieldset>
   <button class="go" id="start" disabled>Cargando preguntas…</button>
-  <button type="button" class="plain" id="ver-stats" hidden>Ver tus estadísticas</button>
-  <button type="button" class="plain" id="ver-puerta" hidden>Conozco la frase que abre la puerta<small>Recuperar mi seudónimo y mi progreso</small></button>
+  <div id="accesos">
+    <button type="button" id="ver-stats" hidden>Ver tus estadísticas<small>Aciertos, partidas y qué repasar</small></button>
+    <button type="button" id="ver-puerta" hidden>Conozco la frase que abre la puerta<small>Recuperar mi seudónimo y mi progreso</small></button>
+  </div>
   <p class="best" id="aviso" role="status"></p>
   <p class="best" id="privado" hidden>Al terminar cada partida guardamos tu puntaje y tus aciertos. Podés elegir un seudónimo o permanecer anónimo.</p>
 </section>
@@ -751,7 +757,7 @@ function pintarStats() {
     }).join('')}</ul>` : '') +
     (historial.length ? `<h3>Últimas partidas</h3><ul>${historial.slice(-8).reverse().map(h =>
       `<li><div><span>${esc(categoria(h.cat)?.nombre || h.cat)}, ${esc(NIVELES.find(x => x.id === h.nivel)?.nombre || h.nivel)}</span><span>${cuando(h.fecha)}: ${+h.puntos}/${+h.total}</span></div></li>`).join('')}</ul>` : '') +
-    (falladas.length ? `<h3>Las que más erraste</h3><ul>${falladas.map(p =>
+    (falladas.length ? `<h3>Para repasar: las que más erraste</h3><ul>${falladas.map(p =>
       `<li><div><span>${esc(p.pregunta)}</span><span>${a[ficha(p)][1]} de ${a[ficha(p)][0] + a[ficha(p)][1]}</span></div><p><b>${esc(p.respuesta)}</b></p></li>`).join('')}</ul>` : '');
 }
 function estadisticas() {
