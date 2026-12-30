@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Desafío Tolkien</title>
-<meta name="claude:search" content="Juego de preguntas y respuestas en español sobre los libros de Tolkien, con diez libros: El Hobbit, los tres tomos de El Señor de los Anillos, cuatro partes de El Silmarillion, las obras menores (Niggle, Wootton Mayor, Egidio y El señor Bliss) y la biografía de Tolkien escrita por Humphrey Carpenter. Se elige un nivel con cuatro botones redondos sobre la imagen (Nazgûl, Sauron, Morgoth o Frodo) y cada partida saca 10 preguntas al azar del libro, o 15 en los cinco grandes desafíos que juntan varios libros, según su dificultad, con 4 opciones, lleva el puntaje y muestra al final las respuestas falladas. Un caminante avanza por un sendero de diez puntos, con un paisaje ilustrado distinto para cada libro. Trivia, quiz, cuestionario.">
+<meta name="claude:search" content="Juego de preguntas y respuestas en español sobre los libros de Tolkien: El Hobbit, El Señor de los Anillos, El Silmarillion, las obras menores y la biografía de Carpenter. Se elige un nivel (Nazgûl, Sauron, Morgoth o Frodo) y un libro o un gran desafío, y cada partida saca 10 o 15 preguntas con 4 opciones. Un caminante avanza por un paisaje ilustrado, y una pantalla de estadísticas muestra aciertos por libro. Trivia, quiz, cuestionario.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <style>
@@ -129,6 +129,7 @@ h1{font-size:clamp(38px,6vw,52px)}
 #desc{margin-top:12px;padding:10px 14px;background:var(--panel);border-radius:10px}
 #desc b{color:var(--sun)}
 .best{margin-top:18px;color:var(--soft)}
+#ver-stats{display:block;margin:22px auto 0}
 </style>
 <main>
 <section id="home">
@@ -137,8 +138,57 @@ h1{font-size:clamp(38px,6vw,52px)}
   <p id="desc" aria-live="polite"></p>
   <fieldset class="cats"><legend>Elegí un libro</legend><div id="cats"></div></fieldset>
   <button class="go" id="start" disabled>Cargando preguntas…</button>
+  <button type="button" class="plain" id="ver-stats" hidden>Ver tus estadísticas</button>
   <p class="best" id="aviso" role="status"></p>
+  <p class="best" id="privado" hidden>Al terminar cada partida se envían el puntaje y qué preguntas acertaste, con un identificador anónimo de este navegador o el seudónimo que elijas.</p>
 </section>
+
+<style>
+.volver{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;padding:6px 16px 6px 12px;min-height:44px;background:var(--panel);border:2px solid var(--line);border-radius:10px;font-size:16px}
+.volver::before{content:'';width:9px;height:9px;border:solid var(--sun);border-width:0 0 3px 3px;transform:rotate(45deg);margin-left:4px}
+.volver:hover{border-color:var(--sun)}
+#stats h2{font-size:clamp(32px,5vw,44px);outline:0}
+#stats h3{margin:30px 0 8px;font:800 22px Alegreya,serif}
+.cifras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;margin:20px 0 0}
+.cifras div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.cifras dt{color:var(--soft)}
+.cifras dd{margin:0;font:800 42px/1.1 Alegreya,serif;color:var(--sun)}
+#stats ul{list-style:none;margin:0;padding:0}
+#stats li{padding:10px 0;border-top:1px solid var(--line)}
+#stats li>div{display:flex;justify-content:space-between;gap:14px}
+#stats li>div span:last-child{color:var(--soft);text-align:right;flex:none}
+#stats li p{color:var(--soft)}
+#stats li p b{color:var(--ok)}
+.barra{height:8px;margin-top:6px;background:var(--panel);border-radius:4px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--sun);border-radius:0 4px 4px 0}
+</style>
+<section id="stats" hidden>
+  <button type="button" class="volver" id="stats-volver">Volver a los libros</button>
+  <h2 tabindex="-1" id="stats-titulo">Tus estadísticas</h2>
+  <p class="lead" id="quien" hidden></p>
+  <div id="lugar-stats"></div>
+  <div id="stats-datos"></div>
+</section>
+
+<style>
+#seudonimo{margin-top:24px;padding:18px;border:2px solid var(--sun);border-radius:12px}
+#seudonimo h3{margin:0;font:800 24px/1.15 Alegreya,serif}
+#seudonimo p{color:var(--soft);margin:6px 0 14px}
+#nombres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#nombres button{padding:10px 12px;min-height:56px;background:var(--panel);border:2px solid var(--line);border-radius:10px;line-height:1.2;font-weight:700}
+#nombres button:not(:disabled):hover{border-color:var(--sun)}
+#nombres button:disabled{cursor:default;opacity:.6}
+#otros{margin-top:12px;width:100%;background:none;border:2px solid var(--line);border-radius:10px;color:var(--sun);font-weight:700}
+#otros:hover{border-color:var(--sun)}
+#quien b{color:var(--sun)}
+#quien button{background:none;border:0;padding:4px 8px;text-decoration:underline;text-underline-offset:4px}
+</style>
+<div id="seudonimo" hidden>
+  <h3 id="seu-titulo" tabindex="-1">Elegí un seudónimo único para tu puntuación</h3>
+  <p id="seu-texto" role="status"></p>
+  <div id="nombres"></div>
+  <button type="button" id="otros">Mostrar otros 8</button>
+</div>
 
 <style>
 #salir{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;padding:6px 16px 6px 12px;min-height:44px;background:var(--panel);border:2px solid var(--line);border-radius:10px;font-size:16px}
@@ -188,6 +238,7 @@ h1{font-size:clamp(38px,6vw,52px)}
   <p class="score" id="score"></p>
   <h2 id="verdict" tabindex="-1"></h2>
   <p class="lead" id="record"></p>
+  <div id="lugar-fin"></div>
   <button class="go" id="again">Jugar otra vez</button><button class="plain" id="back">Cambiar libro o nivel</button>
   <div id="miss"></div>
 </section>
@@ -195,6 +246,7 @@ h1{font-size:clamp(38px,6vw,52px)}
 </div>
 
 <script src="escenas.js"></script>
+<script src="config.js"></script>
 <script>
 {
 // Para sumar una categoría: agregá su JSON en /preguntas, su paisaje en escenas.js y una línea acá.
@@ -249,6 +301,105 @@ function contar(p) {
   veces[ficha(p)] = contador(p) + 1;
   guardado.poner('veces', JSON.stringify(veces));
 }
+// Listas y objetos guardados en este navegador
+const memoria = {
+  leer(k, vacio) { try { return JSON.parse(localStorage.getItem(k)) || vacio; } catch { return vacio; } },
+  poner(k, v) { guardado.poner(k, JSON.stringify(v)); },
+};
+const uuid = () => crypto.randomUUID ? crypto.randomUUID()
+  : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
+
+// Envío a Supabase, si config.js tiene los datos. Si falla, la partida queda en espera y se reintenta después
+const {url = '', clave = ''} = window.SUPABASE || {};
+const esSecreta = k => { try { return k.startsWith('sb_secret_') || JSON.parse(atob(k.split('.')[1])).role === 'service_role'; } catch { return false; } };
+if (esSecreta(clave)) console.error('config.js tiene una clave secreta. Sacala ya, generá otra en Supabase y usá la publishable key.');
+const conectado = !!(url && clave) && !esSecreta(clave);
+$('privado').hidden = !conectado;
+function jugador() {
+  let id = null;
+  try { id = localStorage.getItem('jugador'); } catch {}
+  if (!id) { id = uuid(); guardado.poner('jugador', id); }
+  return id;
+}
+const llamar = (funcion, datos, extra) => fetch(url.replace(/\/+(rest\/v1\/*)?$/, '') + '/rest/v1/rpc/' + funcion, {
+  method: 'POST', headers: {'Content-Type': 'application/json', apikey: clave}, body: JSON.stringify(datos), ...extra,
+});
+let envio = null;
+// Si ya hay un envío en curso devuelve ese mismo, y así se puede esperar a que termine
+const enviar = () => envio ||= mandar().finally(() => { envio = null; });
+async function mandar() {
+  if (!conectado) return;
+  try {
+    // Relee la lista en cada vuelta, por si se sumó una partida mientras tanto
+    for (let p; p = memoria.leer('pendientes', [])[0];) {
+      const r = await llamar('guardar_partida', p, {keepalive: true});
+      // Un 400 quiere decir que la partida no es válida: reintentar no sirve
+      if (!r.ok && r.status !== 400) break;
+      memoria.poner('pendientes', memoria.leer('pendientes', []).filter(x => x.p_id !== p.p_id));
+    }
+  } catch {}
+}
+
+// Seudónimo: se ofrece al terminar la primera partida, y después se puede elegir o cambiar desde las estadísticas
+let mostrados = [], pedido = 0;
+async function ofrecer(lugar) {
+  if (!conectado) return;
+  const este = ++pedido;
+  $(lugar).append($('seudonimo'));
+  $('seudonimo').hidden = false; $('otros').hidden = false; $('otros').disabled = true;
+  $('seu-titulo').textContent = 'Elegí un seudónimo único para tu puntuación';
+  $('seu-texto').textContent = seudonimo() ? `Si elegís otro, ${seudonimo()} queda libre para los demás.` : 'Si no elegís ninguno, tu puntaje se guarda anónimo.';
+  $('nombres').innerHTML = '<button type="button" disabled>…</button>'.repeat(8);
+  try {
+    const r = await llamar('seudonimos_libres', {p_excluir: mostrados});
+    if (!r.ok) throw 0;
+    const lista = await r.json();
+    if (este !== pedido) return;
+    if (!lista.length) { $('seu-texto').textContent = 'Por ahora no quedan seudónimos libres.'; $('nombres').innerHTML = ''; $('otros').hidden = true; return; }
+    mostrados = lista;
+    $('nombres').innerHTML = lista.map(n => `<button type="button">${esc(n)}</button>`).join('');
+    guardado.poner('seudonimo-ofrecido', 1);
+  } catch {
+    if (este !== pedido) return;
+    $('nombres').innerHTML = '';
+    $('seu-texto').textContent = 'No se pudieron cargar los seudónimos. Tu puntaje queda guardado igual.';
+  }
+  $('otros').disabled = false;
+}
+const cerrarSeudonimo = () => { pedido++; $('seudonimo').hidden = true; };
+async function tomar(nombre) {
+  const este = ++pedido, botones = [...$('nombres').children, $('otros')];
+  for (const b of botones) b.disabled = true;
+  $('seu-texto').textContent = 'Guardando…';
+  let texto;
+  try {
+    await enviar(); // la partida tiene que haber llegado antes que el seudónimo
+    const r = await llamar('elegir_seudonimo', {p_jugador: jugador(), p_nombre: nombre});
+    if (!r.ok) throw 0;
+    const dado = await r.json();
+    if (dado) guardado.poner('seudonimo', dado);
+    if (este !== pedido) return;
+    if (dado) {
+      $('seu-titulo').textContent = `Ahora jugás como ${dado}`;
+      $('seu-texto').textContent = 'Tus partidas quedan a ese nombre. Lo podés cambiar desde las estadísticas.';
+      $('nombres').innerHTML = ''; $('otros').hidden = true;
+      quien(); $('seu-titulo').focus({preventScroll: true});
+      return;
+    }
+    texto = `Alguien acaba de tomar ${nombre}. Elegí otro.`;
+    for (const b of botones) if (b.textContent === nombre) b.remove();
+  } catch { texto = 'No se pudo guardar. Probá otra vez en un rato.'; }
+  if (este !== pedido) return;
+  $('seu-texto').textContent = texto;
+  for (const b of botones) b.disabled = false;
+}
+const seudonimo = () => { try { return localStorage.getItem('seudonimo') || ''; } catch { return ''; } };
+function quien() {
+  const n = seudonimo();
+  $('quien').hidden = !conectado || !memoria.leer('historial', []).length;
+  $('quien').innerHTML = (n ? `Jugás como <b>${esc(n)}</b>.` : 'Jugás de forma anónima.') + `<button type="button">${n ? 'Cambiar' : 'Elegir seudónimo'}</button>`;
+}
+
 const banco = {};
 // Estado de la partida: {cat, ronda:[{id, ops}], resp:[texto elegido], fin}
 let est = null;
@@ -256,7 +407,7 @@ let est = null;
 const pregunta = i => banco[est.cat].find(p => p.id === est.ronda[i].id);
 const acierto = i => est.resp[i] === pregunta(i).respuesta;
 const puntos = () => est.resp.filter((_, i) => acierto(i)).length;
-const ver = id => { for (const s of ['home', 'play', 'end']) $(s).hidden = s !== id; document.body.dataset.vista = id; };
+const ver = id => { for (const s of ['home', 'play', 'end', 'stats']) $(s).hidden = s !== id; document.body.dataset.vista = id; };
 
 // El paisaje de El Hobbit está en el HTML; los demás, en escenas.js
 ESCENAS['el-hobbit'] = {titulo: $('lienzo').getAttribute('aria-label'), dibujo: $('paisaje').innerHTML, caminantes: $('walker').innerHTML};
@@ -365,6 +516,7 @@ function sortear(cat, nivel) {
 }
 
 function empezar(cat) {
+  cerrarSeudonimo();
   const ronda = sortear(cat, nivel).map(p => ({id: p.id, ops: mezclar([p.respuesta, ...p.incorrectas])}));
   est = {cat, nivel: nivel.id, ronda, resp: [], fin: false};
   mostrar(0);
@@ -401,6 +553,11 @@ function mostrar(i) {
 function responder(k) {
   if (!est || est.fin || est.resp[est.i]) return;
   est.resp[est.i] = est.ronda[est.i].ops[k];
+  // Aciertos y errores de cada pregunta: {'el-hobbit:12': [2, 1]}
+  const a = memoria.leer('aciertos', {}), f = ficha(pregunta(est.i));
+  a[f] = a[f] || [0, 0];
+  a[f][acierto(est.i) ? 0 : 1]++;
+  memoria.poner('aciertos', a);
   mostrar(est.i);
   $('next').scrollIntoView({block: 'nearest'});
 }
@@ -414,7 +571,45 @@ function siguiente() {
   if (t > antes) guardado.poner(clave, t);
   guardado.poner(`hecho-${est.cat}-${est.nivel}`, 1);
   if (!t && !antes) est.nota = 'La próxima sale mejor.';
+  registrar(t);
   final();
+  if (!seudonimo() && !guardado.leer('seudonimo-ofrecido')) ofrecer('lugar-fin');
+}
+
+// Suma la partida al historial de este navegador y la deja lista para enviar
+function registrar(t) {
+  const id = uuid();
+  memoria.poner('historial', [...memoria.leer('historial', []), {id, fecha: Date.now(), cat: est.cat, nivel: est.nivel, puntos: t, total: est.ronda.length}].slice(-500));
+  if (!conectado) return;
+  memoria.poner('pendientes', [...memoria.leer('pendientes', []), {
+    p_id: id, p_jugador: jugador(), p_desafio: est.cat, p_nivel: est.nivel,
+    p_respuestas: est.ronda.map((_, i) => ({q: ficha(pregunta(i)), ok: acierto(i)})),
+  }].slice(-50));
+  enviar();
+}
+
+function estadisticas() {
+  leerVeces();
+  const libros = CATEGORIAS.filter(c => c.archivo), a = memoria.leer('aciertos', {}), historial = memoria.leer('historial', []);
+  const todas = libros.flatMap(c => banco[c.id]);
+  const suma = lista => lista.reduce((s, p) => { const [b, m] = a[ficha(p)] || [0, 0]; return [s[0] + b, s[1] + m]; }, [0, 0]);
+  const pct = ([b, m]) => Math.round(100 * b / (b + m));
+  const total = suma(todas), n = total[0] + total[1];
+  const cifra = (valor, nombre) => `<div><dt>${nombre}</dt><dd>${valor}</dd></div>`;
+  const cuando = f => new Date(f).toLocaleDateString('es', {day: 'numeric', month: 'short'});
+  const falladas = todas.filter(p => a[ficha(p)]?.[1]).sort((x, y) => a[ficha(y)][1] - a[ficha(x)][1] || a[ficha(x)][0] - a[ficha(y)][0]).slice(0, 8);
+  $('stats-datos').innerHTML = !n ? '<p class="lead">Todavía no hay respuestas para contar. Jugá una partida y volvé.</p>' :
+    `<dl class="cifras">${cifra(historial.length, 'partidas terminadas')}${cifra(pct(total) + '%', 'de aciertos')}${cifra(n, 'respuestas')}${cifra(todas.filter(contador).length, `preguntas vistas de ${todas.length}`)}</dl>
+    <h3>Aciertos por libro</h3><ul>${libros.map(c => {
+      const s = suma(banco[c.id]), hay = s[0] + s[1];
+      return `<li><div><span>${esc(c.nombre)}</span><span>${hay ? `${pct(s)}% (${s[0]} de ${hay})` : 'Sin respuestas'}</span></div>${hay ? `<div class="barra" aria-hidden="true"><i style="width:${pct(s)}%"></i></div>` : ''}</li>`;
+    }).join('')}</ul>` +
+    (historial.length ? `<h3>Últimas partidas</h3><ul>${historial.slice(-8).reverse().map(h =>
+      `<li><div><span>${esc(categoria(h.cat)?.nombre || h.cat)}, ${esc(NIVELES.find(x => x.id === h.nivel)?.nombre || h.nivel)}</span><span>${cuando(h.fecha)}: ${+h.puntos}/${+h.total}</span></div></li>`).join('')}</ul>` : '') +
+    (falladas.length ? `<h3>Las que más erraste</h3><ul>${falladas.map(p =>
+      `<li><div><span>${esc(p.pregunta)}</span><span>${a[ficha(p)][1]} de ${a[ficha(p)][0] + a[ficha(p)][1]}</span></div><p><b>${esc(p.respuesta)}</b></p></li>`).join('')}</ul>` : '');
+  cerrarSeudonimo(); quien();
+  ver('stats'); scrollTo(0, 0); $('stats-titulo').focus({preventScroll: true});
 }
 
 function final() {
@@ -476,12 +671,18 @@ $('start').onclick = () => empezar(elegida());
 $('again').onclick = () => { scrollTo(0, 0); empezar(est.cat); };
 $('back').onclick = () => { scrollTo(0, 0); inicio(); };
 $('next').onclick = siguiente;
+$('ver-stats').onclick = estadisticas;
+$('nombres').onclick = e => { const b = e.target.closest('button'); if (b) tomar(b.textContent); };
+$('otros').onclick = () => ofrecer($('seudonimo').parentElement.id);
+$('quien').onclick = e => { if (e.target.closest('button')) ofrecer('lugar-stats'); };
+$('stats-volver').onclick = () => { scrollTo(0, 0); inicio(); };
 $('salir').onclick = () => {
   if (est.resp.length && !$('salir').classList.contains('seguro')) return pedirSalida(true);
   scrollTo(0, 0); inicio();
 };
 $('salir').onblur = () => pedirSalida(false);
 $('opts').onclick = e => { const b = e.target.closest('button'); if (b) responder(+b.dataset.k); };
+addEventListener('online', enviar);
 addEventListener('keydown', e => {
   if (!$('play').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-4]$/.test(e.key)) responder(e.key - 1);
 });
@@ -503,7 +704,8 @@ async function arrancar(previo) {
     return;
   }
   mejores();
-  $('start').textContent = 'Empezar el desafío'; $('start').disabled = false;
+  $('start').textContent = 'Empezar el desafío'; $('start').disabled = false; $('ver-stats').hidden = false;
+  enviar();
   // Si la página se actualiza en plena partida, se retoma donde estaba.
   if (previo?.est?.nivel && banco[previo.est.cat] && previo.est.ronda.every(r => banco[previo.est.cat].some(p => p.id === r.id))) {
     est = previo.est; elegirNivel(est.nivel); $('cat-' + est.cat).checked = true; est.fin ? final() : mostrar(est.i);
