@@ -1,10 +1,10 @@
-<p align="center"><img src="iconos/favicon-512.png" width="140" alt="Una montaña nevada con un dragón rojo volando delante de la luna"></p>
+<p align="center"><img src="iconos/favicon-512.png" width="260" alt="Una montaña nevada con un dragón rojo volando delante de la luna"></p>
 
 # Desafío Tolkien
 
 Un juego de preguntas y respuestas sobre los libros de J. R. R. Tolkien. Elegís un libro y un nivel, y un caminante avanza por el sendero con cada respuesta.
 
-**[Jugar ahora](https://chelotourn.github.io/desafio-tolkien/)**
+**Probalo acá: https://chelotourn.github.io/desafio-tolkien/**
 
 ## Qué trae
 
@@ -15,6 +15,7 @@ Un juego de preguntas y respuestas sobre los libros de J. R. R. Tolkien. Elegís
 - **Preguntas que no se repiten enseguida:** salen primero las que menos viste.
 - **Tus estadísticas:** aciertos por libro, últimas partidas y las preguntas que más erraste.
 - **Seudónimos** basados en las obras, únicos para cada jugador. También se puede jugar de forma anónima.
+- **El mismo progreso en todos tus dispositivos:** con seudónimo tenés un código de recuperación en las estadísticas. En la portada, «Conozco la frase que abre la puerta» lo pide y trae tus puntajes.
 
 ## Niveles
 
@@ -48,7 +49,7 @@ Las partidas que juegues así también se envían a la base configurada en `conf
 | `preguntas/` | Las preguntas, un JSON por libro |
 | `iconos/` | Los botones de los niveles y el icono de la página |
 | `config.js` | La conexión con Supabase |
-| `supabase.sql` | Las tablas y funciones de la base |
+| `supabase.sql` | Las tablas y funciones de la base de datos |
 | `panel.html` | El panel de uso, con acceso privado |
 | `manifest.webmanifest` | El nombre y el icono al agregarlo a la pantalla de inicio |
 
@@ -68,26 +69,11 @@ Cada pregunta tiene este formato:
 
 Si agregás preguntas, no cambies los `id` existentes: el juego los usa para saber cuáles ya salieron.
 
-## Usar tu propia base de datos
+## Datos y privacidad
 
-Es opcional. Sin conexión, el juego funciona igual y guarda el progreso solo en el navegador.
+El progreso se guarda en el navegador y en una base de datos en Supabase, que permite seguir en otro dispositivo. Al terminar una partida se guardan el desafío, el nivel, el puntaje, la fecha y qué preguntas se acertaron, junto con un identificador al azar del navegador y el seudónimo, si se eligió uno. No se piden nombres ni emails a los jugadores.
 
-1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
-2. Ejecutá `supabase.sql` completo en **SQL Editor**.
-3. En **Authentication → Users**, creá un usuario con email y contraseña para el panel.
-4. Dale permiso de administrador, con ese mismo email:
-
-   ```sql
-   insert into public.administradores (usuario)
-   select id from auth.users where email = 'tu@email.com'
-   on conflict do nothing;
-   ```
-
-5. Copiá en `config.js` la dirección del proyecto y la *publishable key*. Nunca pongas ahí la *secret key* ni la *service_role*.
-
-## Privacidad
-
-Al terminar una partida se guardan el desafío, el nivel, el puntaje, la fecha y qué preguntas se acertaron, junto con un identificador al azar del navegador y el seudónimo, si se eligió uno. No se piden nombres ni emails a los jugadores.
+El código de recuperación es la única llave de cada seudónimo: quien lo tenga puede entrar a ese progreso.
 
 ## Licencia
 

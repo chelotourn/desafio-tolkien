@@ -138,7 +138,9 @@ h1{font-size:clamp(38px,6vw,52px)}
 #desc{margin-top:12px;padding:10px 14px;background:var(--panel);border-radius:10px}
 #desc b{color:var(--sun)}
 .best{margin-top:18px;color:var(--soft)}
-#ver-stats{display:block;margin:22px auto 0}
+#ver-stats,#ver-puerta{display:block;margin:22px auto 0}
+#ver-puerta{margin-top:6px}
+#ver-puerta small{display:inline-block;width:100%;font-size:15px;color:var(--soft)}
 </style>
 <main>
 <section id="home">
@@ -148,6 +150,7 @@ h1{font-size:clamp(38px,6vw,52px)}
   <fieldset class="cats"><legend>Elegí un libro</legend><div id="cats"></div></fieldset>
   <button class="go" id="start" disabled>Cargando preguntas…</button>
   <button type="button" class="plain" id="ver-stats" hidden>Ver tus estadísticas</button>
+  <button type="button" class="plain" id="ver-puerta" hidden>Conozco la frase que abre la puerta<small>Recuperar mi seudónimo y mi progreso</small></button>
   <p class="best" id="aviso" role="status"></p>
   <p class="best" id="privado" hidden>Al terminar cada partida guardamos tu puntaje y tus aciertos. Podés elegir un seudónimo o permanecer anónimo.</p>
 </section>
@@ -175,8 +178,39 @@ h1{font-size:clamp(38px,6vw,52px)}
   <button type="button" class="volver" id="stats-volver">Volver a los libros</button>
   <h2 tabindex="-1" id="stats-titulo">Tus estadísticas</h2>
   <p class="lead" id="quien" hidden></p>
+  <div id="codigo" hidden>
+    <div><output id="codigo-texto"></output><button type="button" id="codigo-copiar">Copiar</button></div>
+    <p>Es tu código de recuperación. Con él seguís en otro dispositivo, desde la portada. Guardalo y no lo compartas: quien lo tenga entra a tu progreso.</p>
+  </div>
   <div id="lugar-stats"></div>
   <div id="stats-datos"></div>
+</section>
+
+<style>
+#puerta h2{font-size:clamp(32px,5vw,44px);outline:0}
+#puerta label{display:block;margin:22px 0 8px;font-weight:700}
+#puerta input{width:100%;min-height:58px;padding:10px 16px;font:700 24px/1.2 "Alegreya Sans",Candara,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:10px}
+#puerta input:focus{border-color:var(--sun);outline:0}
+#puerta input::placeholder{color:var(--soft);opacity:.55}
+#puerta .go{margin-top:14px;width:100%}
+#puerta-aviso{margin-top:16px;min-height:3em}
+#codigo{margin-top:16px;padding:16px 18px;background:var(--panel);border-radius:12px}
+#codigo div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+#codigo output{font:700 25px/1.3 "Alegreya Sans",Candara,sans-serif;letter-spacing:.05em;color:var(--sun);user-select:all}
+#codigo button{padding:6px 16px;min-height:44px;background:none;border:2px solid var(--line);border-radius:10px}
+#codigo button:hover{border-color:var(--sun)}
+#codigo p{color:var(--soft);margin-top:6px}
+</style>
+<section id="puerta" hidden>
+  <button type="button" class="volver" id="puerta-volver">Volver a los libros</button>
+  <h2 tabindex="-1" id="puerta-titulo">Di «amigo» y entra</h2>
+  <p class="lead" id="puerta-texto"></p>
+  <form id="puerta-form">
+    <label for="puerta-codigo">Tu código de recuperación</label>
+    <input id="puerta-codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="037-ABCDE-FGHJK" required>
+    <button class="go" id="puerta-entrar">Abrir la puerta</button>
+  </form>
+  <p id="puerta-aviso" role="status"></p>
 </section>
 
 <style>
@@ -325,7 +359,7 @@ const {url = '', clave = ''} = window.SUPABASE || {};
 const esSecreta = k => { try { return k.startsWith('sb_secret_') || JSON.parse(atob(k.split('.')[1])).role === 'service_role'; } catch { return false; } };
 if (esSecreta(clave)) console.error('config.js tiene una clave secreta. Sacala ya, generá otra en Supabase y usá la publishable key.');
 const conectado = !!(url && clave) && !esSecreta(clave);
-$('privado').hidden = !conectado;
+$('privado').hidden = $('ver-puerta').hidden = !conectado;
 function jugador() {
   let id = null;
   try { id = localStorage.getItem('jugador'); } catch {}
@@ -392,9 +426,11 @@ async function tomar(nombre) {
     if (este !== pedido) return;
     if (dado) {
       $('seu-titulo').textContent = `Ahora jugás como ${dado}`;
-      $('seu-texto').textContent = 'Tus partidas quedan a ese nombre. Lo podés cambiar desde las estadísticas.';
+      $('seu-texto').textContent = 'Tus partidas quedan a ese nombre.';
       $('nombres').innerHTML = ''; $('otros').hidden = true;
       quien(); $('seu-titulo').focus({preventScroll: true});
+      await sincronia; await sincronizar();
+      if (este === pedido && codigo()) $('seu-texto').textContent = `Tu código de recuperación es ${codigo()}. Sirve para seguir en otro dispositivo, y lo encontrás siempre en las estadísticas.`;
       return;
     }
     texto = `Alguien acaba de tomar ${nombre}. Elegí otro.`;
@@ -405,10 +441,88 @@ async function tomar(nombre) {
   for (const b of botones) b.disabled = false;
 }
 const seudonimo = () => { try { return localStorage.getItem('seudonimo') || ''; } catch { return ''; } };
+const codigo = () => { try { return localStorage.getItem('codigo') || ''; } catch { return ''; } };
+const borrar = k => { try { localStorage.removeItem(k); } catch {} };
+
+// Une lo que hay en la base con lo de este navegador. Siempre queda el valor más alto, así repetirlo no cambia nada
+function unir(d) {
+  guardado.poner('seudonimo', d.seudonimo); guardado.poner('codigo', d.codigo);
+  for (const m of d.mejores) {
+    const clave = `mejor-${m.desafio}-${m.nivel}`;
+    if (m.puntaje > guardado.leer(clave)) guardado.poner(clave, m.puntaje);
+    guardado.poner(`hecho-${m.desafio}-${m.nivel}`, 1);
+  }
+  const a = memoria.leer('aciertos', {});
+  leerVeces();
+  for (const [f, [bien, mal]] of Object.entries(d.preguntas)) {
+    const [b, m] = a[f] || [0, 0];
+    a[f] = [Math.max(b, bien), Math.max(m, mal)];
+    veces[f] = Math.max(veces[f] || 0, bien + mal);
+  }
+  memoria.poner('aciertos', a); memoria.poner('veces', veces);
+  const todas = new Map([...d.partidas, ...memoria.leer('historial', [])].map(p => [p.id, p]));
+  memoria.poner('historial', [...todas.values()].sort((x, y) => x.fecha - y.fecha).slice(-500));
+}
+// Con seudónimo, trae lo que se jugó en otros dispositivos
+let sincronia = null;
+const sincronizar = () => sincronia ||= traer().finally(() => { sincronia = null; });
+async function traer() {
+  if (!conectado || !seudonimo()) return;
+  const id = jugador();
+  try {
+    await enviar();
+    const r = await llamar('progreso', {p_jugador: id});
+    if (!r.ok || id !== jugador()) return;
+    const d = await r.json();
+    if (d) unir(d); else { borrar('seudonimo'); borrar('codigo'); }
+    if (!$('home').hidden) mejores();
+    if (!$('stats').hidden) { quien(); pintarStats(); }
+  } catch {}
+}
+
+function abrirPuerta() {
+  const n = seudonimo();
+  $('puerta-texto').textContent = n
+    ? `Ahora jugás como ${n}. Si entrás con otro código, este navegador pasa a ese seudónimo. A ${n} volvés con su código: ${codigo() || 'está en tus estadísticas'}.`
+    : 'El código está en las estadísticas del dispositivo donde elegiste tu seudónimo. Las partidas de este navegador se suman a tu progreso.';
+  $('puerta-aviso').textContent = ''; $('puerta-codigo').value = '';
+  $('puerta-form').hidden = false;
+  ver('puerta'); scrollTo(0, 0); $('puerta-titulo').focus({preventScroll: true});
+}
+async function entrar() {
+  const texto = $('puerta-codigo').value.trim(), decir = t => { $('puerta-aviso').textContent = t; };
+  if (/^[«"']?(amigo|mellon)[»"'.!]?$/i.test(texto)) return decir('Esa abría las puertas de Moria. Acá hace falta tu código.');
+  $('puerta-entrar').disabled = true; decir('Las puertas están escuchando…');
+  try {
+    await enviar(); await sincronia;
+    const antes = seudonimo(), yo = jugador();
+    const r = await llamar('recuperar', {p_codigo: texto, p_jugador: yo});
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    if (!d) return decir('Las puertas siguen cerradas. Revisá que el código esté completo.');
+    if (d.jugador !== yo) {
+      // Si acá jugaba otro seudónimo, su progreso no se mezcla: queda en la base y vuelve con su código
+      if (antes) {
+        try { for (const k of Object.keys(localStorage)) if (/^(mejor|hecho)-|^(historial|aciertos|veces)$/.test(k)) localStorage.removeItem(k); } catch {}
+        veces = {};
+      } else memoria.poner('pendientes', memoria.leer('pendientes', []).map(p => ({...p, p_jugador: d.jugador})));
+      guardado.poner('jugador', d.jugador);
+    }
+    unir(d);
+    $('puerta-form').hidden = true;
+    $('puerta-texto').textContent = `Las puertas se abren. ¡Hola de nuevo, ${d.seudonimo}!`;
+    decir('Tu progreso ya está en este dispositivo y se va a mantener al día en los dos.');
+    $('puerta-titulo').focus({preventScroll: true});
+  } catch { decir('No se pudo consultar. Revisá la conexión y probá otra vez.'); }
+  finally { $('puerta-entrar').disabled = false; }
+}
+
 function quien() {
   const n = seudonimo();
   $('quien').hidden = !conectado || !memoria.leer('historial', []).length;
   $('quien').innerHTML = (n ? `Jugás como <b>${esc(n)}</b>.` : 'Jugás de forma anónima.') + `<button type="button">${n ? 'Cambiar' : 'Elegir seudónimo'}</button>`;
+  $('codigo').hidden = !conectado || !n || !codigo();
+  $('codigo-texto').textContent = codigo();
 }
 
 const banco = {};
@@ -418,7 +532,7 @@ let est = null;
 const pregunta = i => banco[est.cat].find(p => p.id === est.ronda[i].id);
 const acierto = i => est.resp[i] === pregunta(i).respuesta;
 const puntos = () => est.resp.filter((_, i) => acierto(i)).length;
-const ver = id => { for (const s of ['home', 'play', 'end', 'stats']) $(s).hidden = s !== id; document.body.dataset.vista = id; };
+const ver = id => { for (const s of ['home', 'play', 'end', 'stats', 'puerta']) $(s).hidden = s !== id; document.body.dataset.vista = id; };
 
 // El paisaje de El Hobbit está en el HTML; los demás, en escenas.js
 ESCENAS['el-hobbit'] = {titulo: $('lienzo').getAttribute('aria-label'), dibujo: $('paisaje').innerHTML, caminantes: $('walker').innerHTML};
@@ -599,7 +713,7 @@ function registrar(t) {
   enviar();
 }
 
-function estadisticas() {
+function pintarStats() {
   leerVeces();
   const libros = CATEGORIAS.filter(c => c.archivo), a = memoria.leer('aciertos', {}), historial = memoria.leer('historial', []);
   const todas = libros.flatMap(c => banco[c.id]);
@@ -619,7 +733,9 @@ function estadisticas() {
       `<li><div><span>${esc(categoria(h.cat)?.nombre || h.cat)}, ${esc(NIVELES.find(x => x.id === h.nivel)?.nombre || h.nivel)}</span><span>${cuando(h.fecha)}: ${+h.puntos}/${+h.total}</span></div></li>`).join('')}</ul>` : '') +
     (falladas.length ? `<h3>Las que más erraste</h3><ul>${falladas.map(p =>
       `<li><div><span>${esc(p.pregunta)}</span><span>${a[ficha(p)][1]} de ${a[ficha(p)][0] + a[ficha(p)][1]}</span></div><p><b>${esc(p.respuesta)}</b></p></li>`).join('')}</ul>` : '');
-  cerrarSeudonimo(); quien();
+}
+function estadisticas() {
+  cerrarSeudonimo(); quien(); pintarStats(); sincronizar();
   ver('stats'); scrollTo(0, 0); $('stats-titulo').focus({preventScroll: true});
 }
 
@@ -693,7 +809,17 @@ $('salir').onclick = () => {
 };
 $('salir').onblur = () => pedirSalida(false);
 $('opts').onclick = e => { const b = e.target.closest('button'); if (b) responder(+b.dataset.k); };
-addEventListener('online', enviar);
+addEventListener('online', () => enviar().then(sincronizar));
+// Al volver a la página, trae lo que se haya jugado mientras tanto en otro dispositivo
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('play').hidden) sincronizar(); });
+$('ver-puerta').onclick = abrirPuerta;
+$('puerta-volver').onclick = () => { scrollTo(0, 0); inicio(); };
+$('puerta-form').onsubmit = e => { e.preventDefault(); entrar(); };
+$('codigo-copiar').onclick = async () => {
+  try { await navigator.clipboard.writeText(codigo()); $('codigo-copiar').textContent = 'Copiado'; }
+  catch { getSelection().selectAllChildren($('codigo-texto')); $('codigo-copiar').textContent = 'Seleccionado'; }
+  setTimeout(() => { $('codigo-copiar').textContent = 'Copiar'; }, 2000);
+};
 addEventListener('keydown', e => {
   if (!$('play').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-4]$/.test(e.key)) responder(e.key - 1);
 });
@@ -716,7 +842,7 @@ async function arrancar(previo) {
   }
   mejores();
   $('start').textContent = 'Empezar el desafío'; $('start').disabled = false; $('ver-stats').hidden = false;
-  enviar();
+  enviar().then(sincronizar);
   // Si la página se actualiza en plena partida, se retoma donde estaba.
   if (previo?.est?.nivel && banco[previo.est.cat] && previo.est.ronda.every(r => banco[previo.est.cat].some(p => p.id === r.id))) {
     est = previo.est; elegirNivel(est.nivel); $('cat-' + est.cat).checked = true; est.fin ? final() : mostrar(est.i);

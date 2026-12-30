@@ -101,7 +101,7 @@ async function cargar() {
   const {data, error} = await sb.rpc('panel', {p_dias: $('dias').value ? +$('dias').value : null});
   if (error) {
     $('datos').hidden = true; $('entrar').hidden = false;
-    aviso(error.code === '42501' ? 'Esa cuenta no figura como administradora. Falta agregarla con el paso del LEEME.' : 'No se pudieron leer los datos: ' + error.message);
+    aviso(error.code === '42501' ? 'Esa cuenta no figura como administradora. Falta agregarla en la tabla administradores.' : 'No se pudieron leer los datos: ' + error.message);
     return;
   }
   $('entrar').hidden = true; $('datos').hidden = false; aviso('');
