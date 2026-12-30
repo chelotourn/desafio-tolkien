@@ -6,12 +6,15 @@ Un juego de preguntas y respuestas sobre los libros de J. R. R. Tolkien. Elegís
 
 **Probalo acá: https://chelotourn.github.io/desafio-tolkien/**
 
+Es un proyecto gratuito, hecho por fans y para fans. No tiene relación con el Tolkien Estate ni con ninguna editorial.
+
 ## Qué trae
 
 - **610 preguntas** con cuatro opciones y un dato curioso en cada una.
 - **10 libros y partes:** *El Hobbit*, los tres tomos de *El Señor de los Anillos*, *El Silmarillion* en cuatro partes, las obras menores y la biografía de Humphrey Carpenter.
 - **5 grandes desafíos** de 15 preguntas que mezclan varios libros, incluido «¡Poseo las Varas de los Cinco Magos!».
 - **Un paisaje ilustrado** para cada desafío.
+- **Mensajes finales personalizados** para cada desafío, según tu puntaje. Y si hacés una partida perfecta en el nivel Morgoth, te espera una sorpresa.
 - **Preguntas que no se repiten enseguida:** salen primero las que menos viste.
 - **Tus estadísticas:** aciertos por libro, últimas partidas y las preguntas que más erraste, en total o por nivel.
 - **Seudónimos** basados en las obras, únicos para cada jugador. También se puede jugar de forma anónima.
@@ -79,4 +82,4 @@ El código de recuperación es la única llave de cada seudónimo: quien lo teng
 
 El código está bajo la [licencia MIT](LICENSE).
 
-Es un proyecto de aficionado, sin relación con los herederos de Tolkien ni con sus editoriales. Los nombres, personajes y obras pertenecen a sus respectivos titulares, y la licencia no los alcanza.
+Los nombres, personajes y obras de Tolkien pertenecen a sus respectivos titulares, y la licencia no los alcanza.
